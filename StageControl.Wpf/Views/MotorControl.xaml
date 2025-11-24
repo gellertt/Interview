@@ -1,0 +1,25 @@
+<UserControl x:Class="StageControl.Wpf.Views.MotorControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             mc:Ignorable="d" 
+             d:DesignHeight="150" d:DesignWidth="300">
+    <GroupBox Header="{Binding AxisName}" Margin="5">
+        <StackPanel Margin="5">
+            <DockPanel Margin="0,0,0,5">
+                <TextBlock Text="Pozíció (mm):" DockPanel.Dock="Left"/>
+                <TextBlock Text="{Binding Position, StringFormat=N2}" DockPanel.Dock="Right" FontWeight="Bold"/>
+            </DockPanel>
+            
+            <DockPanel Margin="0,0,0,5">
+                <TextBlock Text="Sebesség (step/s):" DockPanel.Dock="Left"/>
+                <TextBlock Text="{Binding Speed}" DockPanel.Dock="Right" FontWeight="Bold"/>
+            </DockPanel>
+            
+            <Slider Minimum="100" Maximum="5000" Value="{Binding Speed}" TickFrequency="100" IsSnapToTickEnabled="True"/>
+            
+            <!-- Manual Move Controls could go here -->
+        </StackPanel>
+    </GroupBox>
+</UserControl>
