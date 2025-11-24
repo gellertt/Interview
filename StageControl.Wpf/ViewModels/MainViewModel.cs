@@ -1,7 +1,9 @@
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
+using Newtonsoft.Json;
 using StageControl.Core.Implementation;
 using StageControl.Core.Interfaces;
 using StageControl.Core.Models;
@@ -13,77 +15,88 @@ namespace StageControl.Wpf.ViewModels
     public class MainViewModel : INotifyPropertyChanged
     {
         private readonly IStage _stage;
-        private readonly CoordinateTransformer _transformer;
 
         public IStage Stage => _stage;
 
         // Properties for UI binding
-        public double XPosition => _transformer.ToMm(_stage.XAxis.Position);
-        public double YPosition => _transformer.ToMm(_stage.YAxis.Position);
-        public double ZPosition => _transformer.ToMm(_stage.ZAxis.Position);
+        public double XPosition => _stage.GetPosition().X;
+        public double YPosition => _stage.GetPosition().Y;
+        public double ZPosition => _stage.GetPosition().Z;
 
         public int XSpeed
         {
-            get => _stage.XAxis.Speed;
+            get => _stage.GetSpeed("X");
             set
             {
-                _stage.XAxis.Speed = value;
+                _stage.SetSpeed("X", value);
                 OnPropertyChanged();
             }
         }
 
         public int YSpeed
         {
-            get => _stage.YAxis.Speed;
+            get => _stage.GetSpeed("Y");
             set
             {
-                _stage.YAxis.Speed = value;
+                _stage.SetSpeed("Y", value);
                 OnPropertyChanged();
             }
         }
 
         public int ZSpeed
         {
-            get => _stage.ZAxis.Speed;
+            get => _stage.GetSpeed("Z");
             set
             {
-                _stage.ZAxis.Speed = value;
+                _stage.SetSpeed("Z", value);
                 OnPropertyChanged();
             }
         }
 
         // Commands
         public RelayCommand MoveToCommand { get; }
+        public RelayCommand HomeCommand { get; }
 
         public MainViewModel()
         {
-            // Initialize with 100 steps per mm
-            _transformer = new CoordinateTransformer(100);
+            // Load configuration
+            var configPath = "config.json";
+            if (!File.Exists(configPath))
+            {
+                throw new FileNotFoundException("Configuration file not found.", configPath);
+            }
 
-            // Initialize motors
-            var xMotor = new SimulatedMotor();
-            var yMotor = new SimulatedMotor();
-            var zMotor = new SimulatedMotor();
+            var json = File.ReadAllText(configPath);
+            var config = JsonConvert.DeserializeObject<AppConfig>(json);
 
-            _stage = new Stage(xMotor, yMotor, zMotor, _transformer);
+            // Initialize Stage with factory for SimulatedMotor
+            _stage = new Stage(config, (axisId, cfg) => new SimulatedMotor(axisId, cfg));
 
             // Subscribe to events to update UI
-            xMotor.PositionChanged += (s, e) => OnPropertyChanged(nameof(XPosition));
-            yMotor.PositionChanged += (s, e) => OnPropertyChanged(nameof(YPosition));
-            zMotor.PositionChanged += (s, e) => OnPropertyChanged(nameof(ZPosition));
+            _stage.PositionChanged += (s, e) =>
+            {
+                OnPropertyChanged(nameof(XPosition));
+                OnPropertyChanged(nameof(YPosition));
+                OnPropertyChanged(nameof(ZPosition));
+            };
 
             MoveToCommand = new RelayCommand(ExecuteMoveTo);
+            HomeCommand = new RelayCommand(ExecuteHome);
         }
 
         private void ExecuteMoveTo(object parameter)
         {
             if (parameter is Point point)
             {
-                // Move X and Y based on click
-                _stage.XAxis.MoveTo(_transformer.ToSteps(point.X));
-                _stage.YAxis.MoveTo(_transformer.ToSteps(point.Y));
-                // Z is not controlled by 2D click
+                // Move X and Y based on click. Z remains current.
+                var currentPos = _stage.GetPosition();
+                _stage.MoveTo(point.X, point.Y, currentPos.Z);
             }
+        }
+
+        private void ExecuteHome(object parameter)
+        {
+            _stage.Home();
         }
 
         public event PropertyChangedEventHandler PropertyChanged;

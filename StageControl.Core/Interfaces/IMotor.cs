@@ -31,6 +31,11 @@ namespace StageControl.Core.Interfaces
         void MoveTo(int position);
 
         /// <summary>
+        /// Moves the motor to the home position (0).
+        /// </summary>
+        void Home();
+
+        /// <summary>
         /// Stops the motor immediately.
         /// </summary>
         void Stop();

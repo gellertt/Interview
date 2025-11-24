@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using StageControl.Core.Interfaces;
+using StageControl.Core.Models;
 
 namespace StageControl.Simulation
 {
@@ -36,6 +37,32 @@ namespace StageControl.Simulation
 
         public event EventHandler<int> PositionChanged;
 
+        public SimulatedMotor(string axisId, AppConfig config)
+        {
+            if (config?.Axes != null && config.Axes.TryGetValue(axisId, out var axisConfig) && axisConfig.Motor != null)
+            {
+                Speed = axisConfig.Motor.Speed;
+
+                if (axisConfig.Motor.InitialPosition < 0)
+                {
+                    var random = new Random();
+                    _position = random.Next(0, 1001);
+                }
+                else
+                {
+                    _position = axisConfig.Motor.InitialPosition;
+                }
+                _targetPosition = _position;
+            }
+        }
+
+        // Default constructor for backward compatibility or testing without config if needed, 
+        // though the requirement implies config usage. Keeping it simple for now.
+        public SimulatedMotor()
+        {
+            _targetPosition = _position;
+        }
+
         public void MoveTo(int position)
         {
             lock (_lock)
@@ -48,6 +75,11 @@ namespace StageControl.Simulation
                 _cts = new CancellationTokenSource();
                 Task.Run(() => MoveLoop(_cts.Token));
             }
+        }
+
+        public void Home()
+        {
+            MoveTo(0);
         }
 
         public void Stop()

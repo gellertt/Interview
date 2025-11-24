@@ -32,10 +32,12 @@
                 <views:MotorControl AxisName="Z Tengely" Position="{Binding ZPosition}" Speed="{Binding ZSpeed, Mode=TwoWay}"/>
                 
                 <GroupBox Header="Információ" Margin="5">
-                    <TextBlock TextWrapping="Wrap" Margin="5">
-                        Kattintson a bal oldali területre a mozgatáshoz (X, Y).
-                        A Z tengely csak itt vezérelhető (jelenleg csak kijelzés).
-                    </TextBlock>
+                    <StackPanel>
+                        <TextBlock TextWrapping="Wrap" Margin="5">
+                            Kattintson a bal oldali területre a mozgatáshoz (X, Y).
+                        </TextBlock>
+                        <Button Content="Home Minden Tengely" Command="{Binding HomeCommand}" Margin="5" Padding="5"/>
+                    </StackPanel>
                 </GroupBox>
             </StackPanel>
         </ScrollViewer>

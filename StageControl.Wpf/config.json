@@ -1,0 +1,34 @@
+{
+  "Axes": {
+    "X": {
+      "StepsPerMm": 100.0,
+      "LengthMm": 200.0,
+      "Ip": "192.168.1.10",
+      "Port": 8001,
+      "Motor": {
+        "Speed": 2000,
+        "InitialPosition": 0
+      }
+    },
+    "Y": {
+      "StepsPerMm": 100.0,
+      "LengthMm": 200.0,
+      "Ip": "192.168.1.11",
+      "Port": 8002,
+      "Motor": {
+        "Speed": 2000,
+        "InitialPosition": -1
+      }
+    },
+    "Z": {
+      "StepsPerMm": 200.0,
+      "LengthMm": 100.0,
+      "Ip": "192.168.1.12",
+      "Port": 8003,
+      "Motor": {
+        "Speed": 1000,
+        "InitialPosition": 5000
+      }
+    }
+  }
+}
