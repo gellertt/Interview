@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using Newtonsoft.Json;
+using StageControl.Core.Enums;
 using StageControl.Core.Implementation;
 using StageControl.Core.Interfaces;
 using StageControl.Core.Models;
@@ -19,36 +20,36 @@ namespace StageControl.Wpf.ViewModels
         public IStage Stage => _stage;
 
         // Properties for UI binding
-        public double XPosition => _stage.GetPosition().X;
-        public double YPosition => _stage.GetPosition().Y;
-        public double ZPosition => _stage.GetPosition().Z;
+        public double XPosition => _stage.GetPosition(Axis.X);
+        public double YPosition => _stage.GetPosition(Axis.Y);
+        public double ZPosition => _stage.GetPosition(Axis.Z);
 
         public int XSpeed
         {
-            get => _stage.GetSpeed("X");
+            get => _stage.GetSpeed(Axis.X);
             set
             {
-                _stage.SetSpeed("X", value);
+                _stage.SetSpeed(Axis.X, value);
                 OnPropertyChanged();
             }
         }
 
         public int YSpeed
         {
-            get => _stage.GetSpeed("Y");
+            get => _stage.GetSpeed(Axis.Y);
             set
             {
-                _stage.SetSpeed("Y", value);
+                _stage.SetSpeed(Axis.Y, value);
                 OnPropertyChanged();
             }
         }
 
         public int ZSpeed
         {
-            get => _stage.GetSpeed("Z");
+            get => _stage.GetSpeed(Axis.Z);
             set
             {
-                _stage.SetSpeed("Z", value);
+                _stage.SetSpeed(Axis.Z, value);
                 OnPropertyChanged();
             }
         }
@@ -88,9 +89,16 @@ namespace StageControl.Wpf.ViewModels
         {
             if (parameter is Point point)
             {
-                // Move X and Y based on click. Z remains current.
-                var currentPos = _stage.GetPosition();
-                _stage.MoveTo(point.X, point.Y, currentPos.Z);
+                try
+                {
+                    // Move X and Y based on click. Z remains current.
+                    var currentZ = _stage.GetPosition(Axis.Z);
+                    _stage.MoveTo(point.X, point.Y, currentZ);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    MessageBox.Show(ex.Message, "Move Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
             }
         }
 

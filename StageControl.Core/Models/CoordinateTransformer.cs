@@ -9,12 +9,12 @@ namespace StageControl.Core.Models
             _stepsPerMm = stepsPerMm;
         }
 
-        public int ToSteps(double mm)
+        public int MmToSteps(double mm)
         {
             return (int)(mm * _stepsPerMm);
         }
 
-        public double ToMm(int steps)
+        public double StepsToMm(int steps)
         {
             return steps / _stepsPerMm;
         }

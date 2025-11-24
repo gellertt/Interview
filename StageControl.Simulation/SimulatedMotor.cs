@@ -14,27 +14,6 @@ namespace StageControl.Simulation
         private CancellationTokenSource _cts;
         private readonly object _lock = new object();
 
-        public int Position
-        {
-            get => _position;
-            private set
-            {
-                if (_position != value)
-                {
-                    _position = value;
-                    PositionChanged?.Invoke(this, _position);
-                }
-            }
-        }
-
-        public int TargetPosition => _targetPosition;
-
-        public int Speed
-        {
-            get => _speed;
-            set => _speed = Math.Max(1, value); // Minimum speed 1 step/sec
-        }
-
         public event EventHandler<int> PositionChanged;
 
         public SimulatedMotor(string axisId, AppConfig config)
@@ -54,16 +33,46 @@ namespace StageControl.Simulation
                 }
                 _targetPosition = _position;
             }
+            IsHomed = false;
         }
 
-        // Default constructor for backward compatibility or testing without config if needed, 
-        // though the requirement implies config usage. Keeping it simple for now.
+        // Default constructor for backward compatibility or testing without config if needed
         public SimulatedMotor()
         {
             _targetPosition = _position;
+            IsHomed = false;
+        }
+
+        public int Position => _position;
+
+        public int TargetPosition => _targetPosition;
+
+        public bool IsHomed { get; private set; }
+
+        public int Speed
+        {
+            get => _speed;
+            set => _speed = Math.Max(1, value); // Minimum speed 1 step/sec
+        }
+
+        private void StopCurrentMovement()
+        {
+            _cts?.Cancel();
+            _cts?.Dispose();
+            _cts = null;
         }
 
         public void MoveTo(int position)
+        {
+            if (!IsHomed)
+            {
+                throw new InvalidOperationException("Motor is not homed. Cannot move.");
+            }
+
+            MoveToInternal(position);
+        }
+
+        private void MoveToInternal(int position)
         {
             lock (_lock)
             {
@@ -79,7 +88,14 @@ namespace StageControl.Simulation
 
         public void Home()
         {
-            MoveTo(0);
+            MoveToInternal(0);
+
+            // If we are already at 0, MoveToInternal returns immediately without starting a task.
+            // In this case, we need to set IsHomed here.
+            if (_position == 0)
+            {
+                IsHomed = true;
+            }
         }
 
         public void Stop()
@@ -91,13 +107,6 @@ namespace StageControl.Simulation
             }
         }
 
-        private void StopCurrentMovement()
-        {
-            _cts?.Cancel();
-            _cts?.Dispose();
-            _cts = null;
-        }
-
         private async Task MoveLoop(CancellationToken token)
         {
             try
@@ -105,7 +114,9 @@ namespace StageControl.Simulation
                 while (!token.IsCancellationRequested && _position != _targetPosition)
                 {
                     int direction = Math.Sign(_targetPosition - _position);
-                    Position += direction;
+                    _position += direction;
+
+                    PositionChanged?.Invoke(this, _position);
 
                     // Calculate delay based on speed
                     int delay = 1000 / _speed;

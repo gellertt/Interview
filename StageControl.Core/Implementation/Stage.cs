@@ -1,4 +1,5 @@
 using System;
+using StageControl.Core.Enums;
 using StageControl.Core.Interfaces;
 using StageControl.Core.Models;
 
@@ -6,13 +7,12 @@ namespace StageControl.Core.Implementation
 {
     public class Stage : IStage
     {
-        private readonly CoordinateTransformer _transformerX;
-        private readonly CoordinateTransformer _transformerY;
-        private readonly CoordinateTransformer _transformerZ;
-
         private readonly IMotor _xAxis;
         private readonly IMotor _yAxis;
         private readonly IMotor _zAxis;
+        private readonly CoordinateTransformer _transformerX;
+        private readonly CoordinateTransformer _transformerY;
+        private readonly CoordinateTransformer _transformerZ;
 
         public event EventHandler PositionChanged;
 
@@ -23,27 +23,35 @@ namespace StageControl.Core.Implementation
             _yAxis = motorFactory("Y", config);
             _zAxis = motorFactory("Z", config);
 
-            // Initialize transformers based on config
+            // Initialize transformers
             _transformerX = new CoordinateTransformer(config.Axes["X"].StepsPerMm);
             _transformerY = new CoordinateTransformer(config.Axes["Y"].StepsPerMm);
             _transformerZ = new CoordinateTransformer(config.Axes["Z"].StepsPerMm);
 
             // Subscribe to motor events
-            _xAxis.PositionChanged += OnMotorPositionChanged;
-            _yAxis.PositionChanged += OnMotorPositionChanged;
-            _zAxis.PositionChanged += OnMotorPositionChanged;
-        }
-
-        private void OnMotorPositionChanged(object sender, int e)
-        {
-            PositionChanged?.Invoke(this, EventArgs.Empty);
+            _xAxis.PositionChanged += (s, e) => PositionChanged?.Invoke(this, EventArgs.Empty);
+            _yAxis.PositionChanged += (s, e) => PositionChanged?.Invoke(this, EventArgs.Empty);
+            _zAxis.PositionChanged += (s, e) => PositionChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public void MoveTo(double x, double y, double z)
         {
-            _xAxis.MoveTo(_transformerX.ToSteps(x));
-            _yAxis.MoveTo(_transformerY.ToSteps(y));
-            _zAxis.MoveTo(_transformerZ.ToSteps(z));
+            // Check if all axes are homed
+            if (!_xAxis.IsHomed || !_yAxis.IsHomed || !_zAxis.IsHomed)
+            {
+                // Optionally throw or just return. 
+                // User requirement: "Move parancs nem adható ki úgy, hogy a tengely nincs lehome-olva."
+                // Throwing exception is safer to indicate why it didn't move.
+                throw new InvalidOperationException("All axes must be homed before moving.");
+            }
+
+            int xSteps = _transformerX.MmToSteps(x);
+            int ySteps = _transformerY.MmToSteps(y);
+            int zSteps = _transformerZ.MmToSteps(z);
+
+            _xAxis.MoveTo(xSteps);
+            _yAxis.MoveTo(ySteps);
+            _zAxis.MoveTo(zSteps);
         }
 
         public void Home()
@@ -53,33 +61,35 @@ namespace StageControl.Core.Implementation
             _zAxis.Home();
         }
 
-        public (double X, double Y, double Z) GetPosition()
+        public double GetPosition(Axis axis)
         {
-            return (
-                _transformerX.ToMm(_xAxis.Position),
-                _transformerY.ToMm(_yAxis.Position),
-                _transformerZ.ToMm(_zAxis.Position)
-            );
+            return axis switch
+            {
+                Axis.X => _transformerX.StepsToMm(_xAxis.Position),
+                Axis.Y => _transformerY.StepsToMm(_yAxis.Position),
+                Axis.Z => _transformerZ.StepsToMm(_zAxis.Position),
+                _ => throw new ArgumentException("Invalid axis", nameof(axis))
+            };
         }
 
-        public void SetSpeed(string axis, int speed)
+        public void SetSpeed(Axis axis, int speed)
         {
-            switch (axis.ToUpper())
+            switch (axis)
             {
-                case "X": _xAxis.Speed = speed; break;
-                case "Y": _yAxis.Speed = speed; break;
-                case "Z": _zAxis.Speed = speed; break;
+                case Axis.X: _xAxis.Speed = speed; break;
+                case Axis.Y: _yAxis.Speed = speed; break;
+                case Axis.Z: _zAxis.Speed = speed; break;
             }
         }
 
-        public int GetSpeed(string axis)
+        public int GetSpeed(Axis axis)
         {
-            return axis.ToUpper() switch
+            return axis switch
             {
-                "X" => _xAxis.Speed,
-                "Y" => _yAxis.Speed,
-                "Z" => _zAxis.Speed,
-                _ => 0
+                Axis.X => _xAxis.Speed,
+                Axis.Y => _yAxis.Speed,
+                Axis.Z => _zAxis.Speed,
+                _ => throw new ArgumentException("Invalid axis", nameof(axis))
             };
         }
     }

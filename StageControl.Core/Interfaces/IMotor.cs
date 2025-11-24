@@ -15,6 +15,11 @@ namespace StageControl.Core.Interfaces
         int TargetPosition { get; }
 
         /// <summary>
+        /// Indicates if the motor has been homed.
+        /// </summary>
+        bool IsHomed { get; }
+
+        /// <summary>
         /// Speed in steps per second.
         /// </summary>
         int Speed { get; set; }
