@@ -16,6 +16,7 @@ namespace StageControl.Wpf.ViewModels
     public class MainViewModel : INotifyPropertyChanged
     {
         private readonly IStage _stage;
+        private readonly System.Collections.Generic.List<SimulatedMotor> _simulatedMotors = new System.Collections.Generic.List<SimulatedMotor>();
 
         public IStage Stage => _stage;
 
@@ -70,8 +71,32 @@ namespace StageControl.Wpf.ViewModels
             var json = File.ReadAllText(configPath);
             var config = JsonConvert.DeserializeObject<AppConfig>(json);
 
-            // Initialize Stage with factory for SimulatedMotor
-            _stage = new Stage(config, (axisId, cfg) => new SimulatedMotor(axisId, cfg));
+            // Start SimulatedMotor servers
+            // Assuming simulation is always on for this view model as per instructions
+            foreach (var axis in config.Axes)
+            {
+                int initialPosition = axis.Value.Motor?.InitialPosition ?? 0;
+                var motor = new SimulatedMotor(initialPosition);
+                string ip = axis.Value.Ip ?? "127.0.0.1";
+                motor.Start(ip, axis.Value.Port);
+                _simulatedMotors.Add(motor);
+            }
+
+            // Initialize Stage with factory for TcpMotor
+            _stage = new Stage(config, (axisId, cfg) =>
+            {
+                if (cfg.Axes.TryGetValue(axisId, out var axisConfig))
+                {
+                    var motorConfig = new TcpMotorConfig
+                    {
+                        Ip = axisConfig.Ip ?? "127.0.0.1",
+                        Port = axisConfig.Port,
+                        Speed = axisConfig.Motor?.Speed ?? 1000
+                    };
+                    return new TcpMotor(motorConfig);
+                }
+                throw new ArgumentException($"Axis {axisId} not found in config");
+            });
 
             // Subscribe to events to update UI
             _stage.PositionChanged += (s, e) =>
