@@ -53,6 +53,10 @@ namespace StageControl.Core.Implementation
                 throw new InvalidOperationException("All axes must be homed before moving.");
             }
 
+            x = Math.Clamp(x, 0, _config.Axes["X"].LengthMm);
+            y = Math.Clamp(y, 0, _config.Axes["Y"].LengthMm);
+            z = Math.Clamp(z, 0, _config.Axes["Z"].LengthMm);
+
             int xSteps = _transformerX.MmToSteps(x);
             int ySteps = _transformerY.MmToSteps(y);
             int zSteps = _transformerZ.MmToSteps(z);
@@ -67,6 +71,13 @@ namespace StageControl.Core.Implementation
             _xAxis.Home();
             _yAxis.Home();
             _zAxis.Home();
+        }
+
+        public void Stop()
+        {
+            _xAxis.Stop();
+            _yAxis.Stop();
+            _zAxis.Stop();
         }
 
         public double GetPosition(Axis axis)

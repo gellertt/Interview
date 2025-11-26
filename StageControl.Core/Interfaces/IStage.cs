@@ -16,6 +16,11 @@ namespace StageControl.Core.Interfaces
         void Home();
 
         /// <summary>
+        /// Stops all axes immediately.
+        /// </summary>
+        void Stop();
+
+        /// <summary>
         /// Gets the current position of the specified axis in millimeters.
         /// </summary>
         double GetPosition(Axis axis);

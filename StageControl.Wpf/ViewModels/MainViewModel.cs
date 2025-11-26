@@ -128,9 +128,56 @@ namespace StageControl.Wpf.ViewModels
         public double StageLeft => (ViewWidth / 2) - (XPosition * Scale);
         public double StageTop => (ViewHeight / 2) - (YPosition * Scale);
 
+        // Relative Move Step Sizes
+        private double _xStepSize = 10.0;
+        public double XStepSize
+        {
+            get => _xStepSize;
+            set { _xStepSize = value; OnPropertyChanged(); }
+        }
+
+        private double _yStepSize = 10.0;
+        public double YStepSize
+        {
+            get => _yStepSize;
+            set { _yStepSize = value; OnPropertyChanged(); }
+        }
+
+        private double _zStepSize = 10.0;
+        public double ZStepSize
+        {
+            get => _zStepSize;
+            set { _zStepSize = value; OnPropertyChanged(); }
+        }
+
+        // Absolute Move Targets
+        private double _xTargetPosition;
+        public double XTargetPosition
+        {
+            get => _xTargetPosition;
+            set { _xTargetPosition = value; OnPropertyChanged(); }
+        }
+
+        private double _yTargetPosition;
+        public double YTargetPosition
+        {
+            get => _yTargetPosition;
+            set { _yTargetPosition = value; OnPropertyChanged(); }
+        }
+
+        private double _zTargetPosition;
+        public double ZTargetPosition
+        {
+            get => _zTargetPosition;
+            set { _zTargetPosition = value; OnPropertyChanged(); }
+        }
+
         // Commands
         public RelayCommand MoveToCommand { get; }
         public RelayCommand HomeCommand { get; }
+        public RelayCommand MoveRelativeCommand { get; }
+        public RelayCommand MoveAbsoluteCommand { get; }
+        public RelayCommand StopAllCommand { get; }
 
         public MainViewModel()
         {
@@ -203,6 +250,9 @@ namespace StageControl.Wpf.ViewModels
 
             MoveToCommand = new RelayCommand(ExecuteMoveTo);
             HomeCommand = new RelayCommand(ExecuteHome);
+            MoveRelativeCommand = new RelayCommand(ExecuteMoveRelative);
+            MoveAbsoluteCommand = new RelayCommand(ExecuteMoveAbsolute);
+            StopAllCommand = new RelayCommand(ExecuteStopAll);
         }
 
         private void RecalculateScale()
@@ -263,6 +313,69 @@ namespace StageControl.Wpf.ViewModels
         private void ExecuteHome(object parameter)
         {
             _stage.Home();
+        }
+
+        private void ExecuteStopAll(object parameter)
+        {
+            _stage.Stop();
+        }
+
+        private void ExecuteMoveRelative(object parameter)
+        {
+            // Parameter format: "AxisName:Direction" e.g. "X:+", "Y:-"
+            if (parameter is string commandParam)
+            {
+                var parts = commandParam.Split(':');
+                if (parts.Length == 2)
+                {
+                    string axisName = parts[0];
+                    string direction = parts[1];
+                    double step = 0;
+
+                    if (axisName == "X") step = XStepSize;
+                    else if (axisName == "Y") step = YStepSize;
+                    else if (axisName == "Z") step = ZStepSize;
+
+                    double delta = direction == "+" ? step : -step;
+
+                    try
+                    {
+                        double currentX = _stage.GetPosition(Axis.X);
+                        double currentY = _stage.GetPosition(Axis.Y);
+                        double currentZ = _stage.GetPosition(Axis.Z);
+
+                        if (axisName == "X") _stage.MoveTo(currentX + delta, currentY, currentZ);
+                        else if (axisName == "Y") _stage.MoveTo(currentX, currentY + delta, currentZ);
+                        else if (axisName == "Z") _stage.MoveTo(currentX, currentY, currentZ + delta);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(ex.Message, "Move Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+            }
+        }
+
+        private void ExecuteMoveAbsolute(object parameter)
+        {
+            // Parameter is AxisName e.g. "X"
+            if (parameter is string axisName)
+            {
+                try
+                {
+                    double currentX = _stage.GetPosition(Axis.X);
+                    double currentY = _stage.GetPosition(Axis.Y);
+                    double currentZ = _stage.GetPosition(Axis.Z);
+
+                    if (axisName == "X") _stage.MoveTo(XTargetPosition, currentY, currentZ);
+                    else if (axisName == "Y") _stage.MoveTo(currentX, YTargetPosition, currentZ);
+                    else if (axisName == "Z") _stage.MoveTo(currentX, currentY, ZTargetPosition);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(ex.Message, "Move Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
         }
 
         public event PropertyChangedEventHandler PropertyChanged;

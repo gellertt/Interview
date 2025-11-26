@@ -17,9 +17,22 @@
                 <TextBlock Text="{Binding Speed, StringFormat=N1}" DockPanel.Dock="Right" FontWeight="Bold"/>
             </DockPanel>
             
-            <Slider Minimum="0.1" Maximum="20" Value="{Binding Speed}" TickFrequency="1" IsSnapToTickEnabled="True"/>
+            <Slider Minimum="0.1" Maximum="20" Value="{Binding Speed}" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,0,10"/>
             
-            <!-- Manual Move Controls could go here -->
+            <!-- Relative Move -->
+            <TextBlock Text="Relatív Mozgatás (mm):" Margin="0,0,0,2"/>
+            <DockPanel Margin="0,0,0,10">
+                <Button Content="-" Width="30" Click="OnNegativeMove" DockPanel.Dock="Left"/>
+                <Button Content="+" Width="30" Click="OnPositiveMove" DockPanel.Dock="Right"/>
+                <TextBox Text="{Binding StepSize, UpdateSourceTrigger=PropertyChanged}" HorizontalContentAlignment="Center" Margin="5,0"/>
+            </DockPanel>
+
+            <!-- Absolute Move -->
+            <TextBlock Text="Abszolút Mozgatás (mm):" Margin="0,0,0,2"/>
+            <DockPanel>
+                <Button Content="Go" Width="30" Click="OnAbsoluteMove" DockPanel.Dock="Right"/>
+                <TextBox Text="{Binding TargetPosition, UpdateSourceTrigger=PropertyChanged}" HorizontalContentAlignment="Center" Margin="0,0,5,0"/>
+            </DockPanel>
         </StackPanel>
     </GroupBox>
 </UserControl>

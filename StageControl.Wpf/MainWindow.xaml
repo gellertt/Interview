@@ -7,7 +7,7 @@
         xmlns:views="clr-namespace:StageControl.Wpf.Views"
         xmlns:vm="clr-namespace:StageControl.Wpf.ViewModels"
         mc:Ignorable="d"
-        Title="Stage Control" Height="600" Width="800">
+        Title="Stage Control" Height="600" Width="800" WindowState="Maximized">
     
     <Window.DataContext>
         <vm:MainViewModel/>
@@ -27,16 +27,25 @@
         <!-- Motor Controls -->
         <ScrollViewer Grid.Column="1">
             <StackPanel>
-                <views:MotorControl AxisName="X Tengely" Position="{Binding XPosition}" Speed="{Binding XSpeed, Mode=TwoWay}"/>
-                <views:MotorControl AxisName="Y Tengely" Position="{Binding YPosition}" Speed="{Binding YSpeed, Mode=TwoWay}"/>
-                <views:MotorControl AxisName="Z Tengely" Position="{Binding ZPosition}" Speed="{Binding ZSpeed, Mode=TwoWay}"/>
+                <views:MotorControl AxisName="X Tengely" AxisId="X" Position="{Binding XPosition}" Speed="{Binding XSpeed, Mode=TwoWay}"
+                                    StepSize="{Binding XStepSize, Mode=TwoWay}" TargetPosition="{Binding XTargetPosition, Mode=TwoWay}"
+                                    MoveRelativeCommand="{Binding MoveRelativeCommand}" MoveAbsoluteCommand="{Binding MoveAbsoluteCommand}"/>
+                
+                <views:MotorControl AxisName="Y Tengely" AxisId="Y" Position="{Binding YPosition}" Speed="{Binding YSpeed, Mode=TwoWay}"
+                                    StepSize="{Binding YStepSize, Mode=TwoWay}" TargetPosition="{Binding YTargetPosition, Mode=TwoWay}"
+                                    MoveRelativeCommand="{Binding MoveRelativeCommand}" MoveAbsoluteCommand="{Binding MoveAbsoluteCommand}"/>
+                
+                <views:MotorControl AxisName="Z Tengely" AxisId="Z" Position="{Binding ZPosition}" Speed="{Binding ZSpeed, Mode=TwoWay}"
+                                    StepSize="{Binding ZStepSize, Mode=TwoWay}" TargetPosition="{Binding ZTargetPosition, Mode=TwoWay}"
+                                    MoveRelativeCommand="{Binding MoveRelativeCommand}" MoveAbsoluteCommand="{Binding MoveAbsoluteCommand}"/>
                 
                 <GroupBox Header="Információ" Margin="5">
                     <StackPanel>
                         <TextBlock TextWrapping="Wrap" Margin="5">
                             Kattintson a bal oldali területre a mozgatáshoz (X, Y).
                         </TextBlock>
-                        <Button Content="Home Minden Tengely" Command="{Binding HomeCommand}" Margin="5" Padding="5"/>
+                        <Button Content="Home" Command="{Binding HomeCommand}" Background="Green" Foreground="White" FontWeight="Bold" Margin="5" Padding="5"/>
+                        <Button Content="STOP" Command="{Binding StopAllCommand}" Background="Red" Foreground="White" FontWeight="Bold" Margin="5" Padding="10"/>
                     </StackPanel>
                 </GroupBox>
             </StackPanel>
