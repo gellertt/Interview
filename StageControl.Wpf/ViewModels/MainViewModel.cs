@@ -55,6 +55,79 @@ namespace StageControl.Wpf.ViewModels
             }
         }
 
+        // Stage Dimensions
+        private double _stageWidthMm;
+        public double StageWidthMm
+        {
+            get => _stageWidthMm;
+            set
+            {
+                _stageWidthMm = value;
+                OnPropertyChanged();
+                RecalculateScale();
+            }
+        }
+
+        private double _stageHeightMm;
+        public double StageHeightMm
+        {
+            get => _stageHeightMm;
+            set
+            {
+                _stageHeightMm = value;
+                OnPropertyChanged();
+                RecalculateScale();
+            }
+        }
+
+        // View Dimensions
+        private double _viewWidth;
+        public double ViewWidth
+        {
+            get => _viewWidth;
+            set
+            {
+                _viewWidth = value;
+                OnPropertyChanged();
+                RecalculateScale();
+            }
+        }
+
+        private double _viewHeight;
+        public double ViewHeight
+        {
+            get => _viewHeight;
+            set
+            {
+                _viewHeight = value;
+                OnPropertyChanged();
+                RecalculateScale();
+            }
+        }
+
+        // Scale
+        private double _scale;
+        public double Scale
+        {
+            get => _scale;
+            private set
+            {
+                _scale = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(StageDisplayWidth));
+                OnPropertyChanged(nameof(StageDisplayHeight));
+                OnPropertyChanged(nameof(StageLeft));
+                OnPropertyChanged(nameof(StageTop));
+            }
+        }
+
+        // Computed UI Properties
+        public double StageDisplayWidth => StageWidthMm * Scale;
+        public double StageDisplayHeight => StageHeightMm * Scale;
+
+        public double StageLeft => (ViewWidth / 2) - (XPosition * Scale);
+        public double StageTop => (ViewHeight / 2) - (YPosition * Scale);
+
         // Commands
         public RelayCommand MoveToCommand { get; }
         public RelayCommand HomeCommand { get; }
@@ -70,6 +143,16 @@ namespace StageControl.Wpf.ViewModels
 
             var json = File.ReadAllText(configPath);
             var config = JsonConvert.DeserializeObject<AppConfig>(json);
+
+            // Set Stage Dimensions from Config
+            if (config.Axes.TryGetValue("X", out var xAxis))
+            {
+                StageWidthMm = xAxis.LengthMm;
+            }
+            if (config.Axes.TryGetValue("Y", out var yAxis))
+            {
+                StageHeightMm = yAxis.LengthMm;
+            }
 
             // Start SimulatedMotor servers
             // Assuming simulation is always on for this view model as per instructions
@@ -104,21 +187,61 @@ namespace StageControl.Wpf.ViewModels
                 OnPropertyChanged(nameof(XPosition));
                 OnPropertyChanged(nameof(YPosition));
                 OnPropertyChanged(nameof(ZPosition));
+                OnPropertyChanged(nameof(StageLeft));
+                OnPropertyChanged(nameof(StageTop));
             };
 
             MoveToCommand = new RelayCommand(ExecuteMoveTo);
             HomeCommand = new RelayCommand(ExecuteHome);
         }
 
+        private void RecalculateScale()
+        {
+            if (StageWidthMm > 0 && StageHeightMm > 0)
+            {
+                // The factor of 2 ensures the stage can move fully across the crosshair (from corner to corner) while staying within view.
+                double scaleX = ViewWidth / (StageWidthMm * 2);
+                double scaleY = ViewHeight / (StageHeightMm * 2);
+                Scale = Math.Min(scaleX, scaleY);
+            }
+            else
+            {
+                Scale = 1;
+            }
+            // Trigger updates for dependent properties
+            OnPropertyChanged(nameof(StageDisplayWidth));
+            OnPropertyChanged(nameof(StageDisplayHeight));
+            OnPropertyChanged(nameof(StageLeft));
+            OnPropertyChanged(nameof(StageTop));
+        }
+
         private void ExecuteMoveTo(object parameter)
         {
-            if (parameter is Point point)
+            if (parameter is Point clickPoint)
             {
                 try
                 {
-                    // Move X and Y based on click. Z remains current.
+                    // Logic: TargetX = CurrentX + (ClickX - CenterX) / Scale
+                    // Logic: TargetY = CurrentY + (ClickY - CenterY) / Scale
+                    // CenterX is ViewWidth / 2, CenterY is ViewHeight / 2
+
+                    double centerX = ViewWidth / 2;
+                    double centerY = ViewHeight / 2;
+
+                    double deltaX = (clickPoint.X - centerX) / Scale;
+                    double deltaY = (clickPoint.Y - centerY) / Scale;
+
+                    // Assuming +Y is Down for both Screen and Motor.
+                    // If Motor +Y is Up, we would need to invert deltaY.
+                    // Standard WPF is +Y Down. Standard CNC/Stage usually +Y Up or Away.
+                    // User said: "Assuming +Y is Down for both Screen and Motor, otherwise invert".
+                    // I will stick to the user's assumption: +Y is Down for both.
+
+                    double targetX = XPosition + deltaX;
+                    double targetY = YPosition + deltaY;
+
                     var currentZ = _stage.GetPosition(Axis.Z);
-                    _stage.MoveTo(point.X, point.Y, currentZ);
+                    _stage.MoveTo(targetX, targetY, currentZ);
                 }
                 catch (InvalidOperationException ex)
                 {

@@ -7,15 +7,27 @@
              d:DesignHeight="400" d:DesignWidth="400">
     <Grid>
         <Border BorderBrush="Black" BorderThickness="2" Margin="10">
-            <Canvas x:Name="StageCanvas" Background="White" MouseLeftButtonDown="StageCanvas_MouseLeftButtonDown">
-                <!-- Stage Representation -->
-                <Rectangle x:Name="StageRect" Width="20" Height="20" Fill="Blue">
-                    <Rectangle.RenderTransform>
-                        <TranslateTransform X="{Binding XPosition}" Y="{Binding YPosition}"/>
-                    </Rectangle.RenderTransform>
-                </Rectangle>
-            </Canvas>
+            <Grid ClipToBounds="True">
+                <Canvas x:Name="StageCanvas" Background="White" SizeChanged="StageCanvas_SizeChanged">
+                    <!-- Stage Representation -->
+                    <Rectangle x:Name="StageRect" 
+                               Width="{Binding StageDisplayWidth}" 
+                               Height="{Binding StageDisplayHeight}" 
+                               Fill="Blue"
+                               Canvas.Left="{Binding StageLeft}"
+                               Canvas.Top="{Binding StageTop}"
+                               MouseLeftButtonDown="Stage_MouseLeftButtonDown"/>
+                </Canvas>
+                
+                <!-- Crosshair -->
+                <Grid IsHitTestVisible="False">
+                    <!-- Horizontal Line -->
+                    <Line X1="0" Y1="0" X2="1" Y2="0" Stretch="Fill" Stroke="Red" StrokeThickness="1" VerticalAlignment="Center"/>
+                    <!-- Vertical Line -->
+                    <Line X1="0" Y1="0" X2="0" Y2="1" Stretch="Fill" Stroke="Red" StrokeThickness="1" HorizontalAlignment="Center"/>
+                </Grid>
+            </Grid>
         </Border>
-        <TextBlock Text="Kattintson a pozícionáláshoz" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,15,0,0" IsHitTestVisible="False"/>
+        <TextBlock Text="Kattintson a kék területre a pozícionáláshoz" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,15,0,0" IsHitTestVisible="False"/>
     </Grid>
 </UserControl>
