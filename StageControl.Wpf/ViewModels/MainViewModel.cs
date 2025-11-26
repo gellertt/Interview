@@ -144,14 +144,19 @@ namespace StageControl.Wpf.ViewModels
             var json = File.ReadAllText(configPath);
             var config = JsonConvert.DeserializeObject<AppConfig>(json);
 
-            // Set Stage Dimensions from Config
-            if (config.Axes.TryGetValue("X", out var xAxis))
+            // Map AppConfig to StageConfig
+            var stageConfig = new StageConfig
             {
-                StageWidthMm = xAxis.LengthMm;
-            }
-            if (config.Axes.TryGetValue("Y", out var yAxis))
+                Axes = new Dictionary<string, StageAxisConfig>()
+            };
+
+            foreach (var axis in config.Axes)
             {
-                StageHeightMm = yAxis.LengthMm;
+                stageConfig.Axes.Add(axis.Key, new StageAxisConfig
+                {
+                    StepsPerMm = axis.Value.StepsPerMm,
+                    LengthMm = axis.Value.LengthMm
+                });
             }
 
             // Start SimulatedMotor servers
@@ -166,9 +171,9 @@ namespace StageControl.Wpf.ViewModels
             }
 
             // Initialize Stage with factory for TcpMotor
-            _stage = new Stage(config, (axisId, cfg) =>
+            _stage = new Stage(stageConfig, (axisId) =>
             {
-                if (cfg.Axes.TryGetValue(axisId, out var axisConfig))
+                if (config.Axes.TryGetValue(axisId, out var axisConfig))
                 {
                     var motorConfig = new TcpMotorConfig
                     {
@@ -180,6 +185,10 @@ namespace StageControl.Wpf.ViewModels
                 }
                 throw new ArgumentException($"Axis {axisId} not found in config");
             });
+
+            // Set Stage Dimensions from Stage instance
+            StageWidthMm = _stage.GetAxisLimit(Axis.X);
+            StageHeightMm = _stage.GetAxisLimit(Axis.Y);
 
             // Subscribe to events to update UI
             _stage.PositionChanged += (s, e) =>

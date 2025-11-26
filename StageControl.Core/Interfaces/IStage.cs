@@ -31,6 +31,11 @@ namespace StageControl.Core.Interfaces
         int GetSpeed(Axis axis);
 
         /// <summary>
+        /// Gets the limit (length) of the specified axis in millimeters.
+        /// </summary>
+        double GetAxisLimit(Axis axis);
+
+        /// <summary>
         /// Event triggered when the position of any axis changes.
         /// </summary>
         event EventHandler PositionChanged;

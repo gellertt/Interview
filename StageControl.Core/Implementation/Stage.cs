@@ -13,15 +13,18 @@ namespace StageControl.Core.Implementation
         private readonly CoordinateTransformer _transformerX;
         private readonly CoordinateTransformer _transformerY;
         private readonly CoordinateTransformer _transformerZ;
+        private readonly StageConfig _config;
 
         public event EventHandler PositionChanged;
 
-        public Stage(AppConfig config, Func<string, AppConfig, IMotor> motorFactory)
+        public Stage(StageConfig config, Func<string, IMotor> motorFactory)
         {
-            // Initialize motors using factory and config
-            _xAxis = motorFactory("X", config);
-            _yAxis = motorFactory("Y", config);
-            _zAxis = motorFactory("Z", config);
+            _config = config;
+
+            // Initialize motors using factory
+            _xAxis = motorFactory("X");
+            _yAxis = motorFactory("Y");
+            _zAxis = motorFactory("Z");
 
             // Initialize transformers
             _transformerX = new CoordinateTransformer(config.Axes["X"].StepsPerMm);
@@ -89,6 +92,17 @@ namespace StageControl.Core.Implementation
                 Axis.X => _xAxis.Speed,
                 Axis.Y => _yAxis.Speed,
                 Axis.Z => _zAxis.Speed,
+                _ => throw new ArgumentException("Invalid axis", nameof(axis))
+            };
+        }
+
+        public double GetAxisLimit(Axis axis)
+        {
+            return axis switch
+            {
+                Axis.X => _config.Axes["X"].LengthMm,
+                Axis.Y => _config.Axes["Y"].LengthMm,
+                Axis.Z => _config.Axes["Z"].LengthMm,
                 _ => throw new ArgumentException("Invalid axis", nameof(axis))
             };
         }
