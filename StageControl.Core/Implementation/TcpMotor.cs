@@ -78,7 +78,7 @@ namespace StageControl.Core.Implementation
                 _writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true };
 
                 _cts = new CancellationTokenSource();
-                Task.Run(() => ListenLoop(_cts.Token));
+                Task.Factory.StartNew(() => ListenLoop(_cts.Token), _cts.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
                 // Explicitly request initial position
                 try
