@@ -3,7 +3,7 @@
     "X": {
       "StepsPerMm": 100.0,
       "LengthMm": 200.0,
-      "Ip": "192.168.1.10",
+      "Ip": "127.0.0.1",
       "Port": 8001,
       "Motor": {
         "Speed": 2000,
@@ -13,7 +13,7 @@
     "Y": {
       "StepsPerMm": 100.0,
       "LengthMm": 200.0,
-      "Ip": "192.168.1.11",
+      "Ip": "127.0.0.1",
       "Port": 8002,
       "Motor": {
         "Speed": 2000,
@@ -23,11 +23,11 @@
     "Z": {
       "StepsPerMm": 200.0,
       "LengthMm": 100.0,
-      "Ip": "192.168.1.12",
+      "Ip": "127.0.0.1",
       "Port": 8003,
       "Motor": {
         "Speed": 1000,
-        "InitialPosition": 5000
+        "InitialPosition": 1000
       }
     }
   }

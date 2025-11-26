@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -8,17 +7,22 @@ using System.Threading.Tasks;
 
 namespace StageControl.Simulation
 {
-    public class SimulatedMotor
+    public class SimulatedMotor : IDisposable
     {
         private int _position;
         private int _targetPosition;
         private int _speed = 1000; // Steps per second
-        private CancellationTokenSource? _moveCts;
         private readonly object _lock = new object();
         private TcpListener? _listener;
         private CancellationTokenSource? _serverCts;
+        private CancellationTokenSource? _physicsCts;
 
-        public event EventHandler<int> PositionChanged;
+        private long _nextCommandId = 1;
+        private long _activeCommandId;
+        private string _activeCommandName = "";
+
+        public event EventHandler<int>? PositionChanged;
+        public event EventHandler<string>? StatusMessage;
 
         public int Position => _position;
         public int TargetPosition => _targetPosition;
@@ -47,17 +51,40 @@ namespace StageControl.Simulation
 
         public void Start(string ip, int port)
         {
+            StopServer(); // Ensure previous instances are stopped
+
             _serverCts = new CancellationTokenSource();
+            _physicsCts = new CancellationTokenSource();
+
             IPAddress ipAddress = IPAddress.Parse(ip);
             _listener = new TcpListener(ipAddress, port);
             _listener.Start();
-            Task.Run(() => AcceptClientsAsync(_serverCts.Token));
+
+            // Start Server Loop (LongRunning)
+            Task.Factory.StartNew(() => AcceptClientsAsync(_serverCts.Token),
+                _serverCts.Token,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
+
+            // Start Physics Loop (LongRunning)
+            Task.Factory.StartNew(() => PhysicsLoop(_physicsCts.Token),
+                _physicsCts.Token,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
         }
 
         public void StopServer()
         {
             _serverCts?.Cancel();
+            _physicsCts?.Cancel();
             _listener?.Stop();
+        }
+
+        public void Dispose()
+        {
+            StopServer();
+            _serverCts?.Dispose();
+            _physicsCts?.Dispose();
         }
 
         private async Task AcceptClientsAsync(CancellationToken token)
@@ -68,6 +95,7 @@ namespace StageControl.Simulation
                 while (!token.IsCancellationRequested)
                 {
                     var client = await _listener.AcceptTcpClientAsync();
+                    // HandleClientAsync is I/O bound, fine on ThreadPool
                     _ = Task.Run(() => HandleClientAsync(client, token));
                 }
             }
@@ -82,23 +110,21 @@ namespace StageControl.Simulation
         {
             using (client)
             using (var stream = client.GetStream())
-            using (var reader = new StreamReader(stream, Encoding.UTF8))
-            using (var writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true })
+            using (var reader = new System.IO.StreamReader(stream, Encoding.UTF8))
+            using (var writer = new System.IO.StreamWriter(stream, Encoding.UTF8) { AutoFlush = true })
             {
-                // Send initial state
-                await writer.WriteLineAsync($"POS:{_position}");
-                await writer.WriteLineAsync($"HOMED:{IsHomed}");
-
-                // Subscribe to position changes to send updates
+                // Subscribe to events
                 EventHandler<int> posHandler = async (s, p) =>
                 {
-                    try
-                    {
-                        await writer.WriteLineAsync($"POS:{p}");
-                    }
-                    catch { }
+                    try { await writer.WriteLineAsync($"POS:{p}"); } catch { }
                 };
+                EventHandler<string> statusHandler = async (s, msg) =>
+                {
+                    try { await writer.WriteLineAsync($"STATUS:{msg}"); } catch { }
+                };
+
                 PositionChanged += posHandler;
+                StatusMessage += statusHandler;
 
                 try
                 {
@@ -118,141 +144,160 @@ namespace StageControl.Simulation
                 finally
                 {
                     PositionChanged -= posHandler;
+                    StatusMessage -= statusHandler;
                 }
             }
         }
 
         private string ProcessCommand(string command)
         {
+            long cmdId = _nextCommandId++;
+            string cmdName = command.Split(':')[0];
+
             try
             {
                 if (command.StartsWith("MOVE:"))
                 {
                     if (!int.TryParse(command.Substring(5), out int pos))
-                        return "ERROR:Invalid position format";
+                        return $"STATUS:{cmdId}-MOVE:ERROR:Invalid position format";
 
-                    MoveTo(pos);
-                    return "OK";
+                    MoveTo(pos, cmdId);
+                    return $"STATUS:{cmdId}-MOVE:OK";
                 }
                 else if (command == "HOME")
                 {
-                    Home();
-                    return "OK";
+                    Home(cmdId);
+                    return $"STATUS:{cmdId}-HOME:OK";
                 }
                 else if (command == "STOP")
                 {
-                    Stop();
-                    return "OK";
+                    Stop(cmdId);
+                    return $"STATUS:{cmdId}-STOP:OK";
+                }
+                else if (command == "GETPOS")
+                {
+                    PositionChanged?.Invoke(this, _position);
+                    return $"STATUS:{cmdId}-GETPOS:OK";
                 }
                 else if (command.StartsWith("SET_SPEED:"))
                 {
                     if (!int.TryParse(command.Substring(10), out int speed))
-                        return "ERROR:Invalid speed format";
+                        return $"STATUS:{cmdId}-SET_SPEED:ERROR:Invalid speed format";
 
                     Speed = speed;
-                    return "OK";
+                    return $"STATUS:{cmdId}-SET_SPEED:OK";
                 }
                 else
                 {
-                    return "ERROR:Unknown command";
+                    return $"STATUS:{cmdId}-UNKNOWN:ERROR:Unknown command";
                 }
             }
             catch (Exception ex)
             {
-                return $"ERROR:{ex.Message}";
+                return $"STATUS:{cmdId}-{cmdName}:ERROR:{ex.Message}";
             }
         }
 
-        private void StopCurrentMovement()
-        {
-            _moveCts?.Cancel();
-            _moveCts?.Dispose();
-            _moveCts = null;
-        }
-
-        private void MoveTo(int position)
+        private void MoveTo(int position, long cmdId)
         {
             if (!IsHomed)
             {
                 throw new InvalidOperationException("Motor is not homed. Cannot move.");
             }
 
-            MoveToInternal(position);
-        }
-
-        private void MoveToInternal(int position)
-        {
             lock (_lock)
             {
+                if (_position != _targetPosition)
+                {
+                    StatusMessage?.Invoke(this, $"{_activeCommandId}-{_activeCommandName}:INTERRUPTED");
+                }
                 _targetPosition = position;
-                StopCurrentMovement();
-
-                if (_position == _targetPosition) return;
-
-                _moveCts = new CancellationTokenSource();
-                Task.Run(() => MoveLoop(_moveCts.Token));
+                _activeCommandId = cmdId;
+                _activeCommandName = "MOVE";
             }
         }
 
-        private void Home()
-        {
-            MoveToInternal(0);
-            if (_position == 0)
-            {
-                IsHomed = true;
-            }
-        }
-
-        private void Stop()
+        private void Home(long cmdId)
         {
             lock (_lock)
             {
-                StopCurrentMovement();
-                _targetPosition = _position;
+                if (_position != _targetPosition)
+                {
+                    StatusMessage?.Invoke(this, $"{_activeCommandId}-{_activeCommandName}:INTERRUPTED");
+                }
+                _targetPosition = 0;
+                _activeCommandId = cmdId;
+                _activeCommandName = "HOME";
+
+                if (_position == 0)
+                {
+                    IsHomed = true;
+                    StatusMessage?.Invoke(this, $"{_activeCommandId}-{_activeCommandName}:COMPLETED");
+                }
             }
         }
 
-        private async Task MoveLoop(CancellationToken token)
+        private void Stop(long cmdId)
+        {
+            lock (_lock)
+            {
+                if (_position != _targetPosition)
+                {
+                    _targetPosition = _position;
+                    StatusMessage?.Invoke(this, $"{_activeCommandId}-{_activeCommandName}:STOPPED");
+                }
+                // Stop command itself doesn't really have a "duration", so it's instantly OK.
+            }
+        }
+
+        private async Task PhysicsLoop(CancellationToken token)
         {
             try
             {
-                while (!token.IsCancellationRequested && _position != _targetPosition)
+                while (!token.IsCancellationRequested)
                 {
-                    int direction = Math.Sign(_targetPosition - _position);
-                    _position += direction;
+                    bool moved = false;
+                    int currentPos;
+                    int targetPos;
 
-                    PositionChanged?.Invoke(this, _position);
-
-                    if (IsHomed == false && _position == 0 && _targetPosition == 0)
+                    lock (_lock)
                     {
-                        IsHomed = true;
-                        // We might want to notify about HOMED status change too, 
-                        // but currently protocol only sends POS updates in loop.
-                        // The client can infer homing complete if it requested HOME and pos reached 0.
-                        // However, let's stick to the plan: "Implement response mechanism to send ... status (HOMED:<bool>)"
-                        // Since PositionChanged is just int, we can't easily send HOMED there.
-                        // But we can trigger it separately if we had a mechanism.
-                        // For now, let's rely on the fact that the client will see POS:0.
-                        // Wait, I should probably add an event for Homed status or just send it.
-                        // But MoveLoop is async and doesn't have access to the writer directly.
-                        // The PositionChanged event is handled in HandleClientAsync.
-                        // I'll leave it as is for now, but maybe I should add a HomedChanged event?
+                        currentPos = _position;
+                        targetPos = _targetPosition;
+                    }
+
+                    if (currentPos != targetPos)
+                    {
+                        int direction = Math.Sign(targetPos - currentPos);
+                        currentPos += direction;
+                        moved = true;
+
+                        lock (_lock)
+                        {
+                            _position = currentPos;
+                            // Check if we just reached the target
+                            if (_position == _targetPosition)
+                            {
+                                // If we were homing (target 0 and not homed), set homed
+                                if (!IsHomed && _position == 0)
+                                {
+                                    IsHomed = true;
+                                }
+                                StatusMessage?.Invoke(this, $"{_activeCommandId}-{_activeCommandName}:COMPLETED");
+                            }
+                        }
+                        PositionChanged?.Invoke(this, currentPos);
                     }
 
                     int delay = 1000 / _speed;
                     if (delay < 1) delay = 1;
 
+                    if (!moved) delay = 10;
+
                     await Task.Delay(delay, token);
                 }
-                // If we finished homing (target was 0 and we reached it), ensure IsHomed is set.
-                if (_targetPosition == 0 && _position == 0)
-                {
-                    IsHomed = true;
-                }
             }
-            catch (TaskCanceledException)
-            {
-            }
+            catch (TaskCanceledException) { }
         }
     }
 }

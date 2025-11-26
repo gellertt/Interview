@@ -79,6 +79,16 @@ namespace StageControl.Core.Implementation
 
                 _cts = new CancellationTokenSource();
                 Task.Run(() => ListenLoop(_cts.Token));
+
+                // Explicitly request initial position
+                try
+                {
+                    SendCommandWithResponse("GETPOS");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Failed to get initial position: {ex.Message}");
+                }
             }
             catch (Exception ex)
             {
@@ -112,9 +122,36 @@ namespace StageControl.Core.Implementation
                             _isHomed = homed;
                         }
                     }
+                    else if (line.StartsWith("STATUS:"))
+                    {
+                        // Check if this is a command response (OK or ERROR) or a status update
+                        if (line.EndsWith(":OK") || line.Contains(":ERROR:"))
+                        {
+                            var tcs = _pendingResponse;
+                            if (tcs != null)
+                            {
+                                Console.WriteLine($"[TcpMotor] Response: {line}");
+                                tcs.TrySetResult(line);
+                            }
+                            else
+                            {
+                                // Received response but no one waiting? Log it.
+                                Console.WriteLine($"[TcpMotor] Unhandled Response: {line}");
+                            }
+                        }
+                        else
+                        {
+                            // It's a status update (COMPLETED, STOPPED, INTERRUPTED)
+                            Console.WriteLine($"[TcpMotor] Status: {line.Substring(7)}");
+                            if (line.EndsWith("COMPLETED") && line.Contains("-HOME:"))
+                            {
+                                _isHomed = true;
+                            }
+                        }
+                    }
                     else
                     {
-                        // Assume it's a command response
+                        // Fallback for any other messages
                         var tcs = _pendingResponse;
                         if (tcs != null)
                         {
@@ -152,7 +189,18 @@ namespace StageControl.Core.Implementation
                     // Wait for response (with timeout)
                     if (tcs.Task.Wait(2000))
                     {
-                        return tcs.Task.Result;
+                        string response = tcs.Task.Result;
+                        // Check for new success format: STATUS:{id}-{cmd}:OK
+                        if (response.EndsWith(":OK"))
+                        {
+                            return response;
+                        }
+                        // Check for error
+                        if (response.Contains(":ERROR:"))
+                        {
+                            throw new InvalidOperationException(response);
+                        }
+                        return response;
                     }
                     else
                     {
@@ -170,19 +218,12 @@ namespace StageControl.Core.Implementation
         {
             _targetPosition = position; // Optimistic update
             string response = SendCommandWithResponse($"MOVE:{position}");
-            if (response.StartsWith("ERROR:"))
-            {
-                throw new InvalidOperationException(response.Substring(6));
-            }
+            // Response validation handled in SendCommandWithResponse or here if specific checks needed
         }
 
         public void Home()
         {
             string response = SendCommandWithResponse("HOME");
-            if (response.StartsWith("ERROR:"))
-            {
-                throw new InvalidOperationException(response.Substring(6));
-            }
         }
 
         public void Stop()
