@@ -21,14 +21,14 @@ namespace StageControl.Core.Interfaces
         double GetPosition(Axis axis);
 
         /// <summary>
-        /// Sets the speed of the specified axis in steps per second.
+        /// Sets the speed of the specified axis in millimeters per second.
         /// </summary>
-        void SetSpeed(Axis axis, int speed);
+        void SetSpeed(Axis axis, double speedMmPerSec);
 
         /// <summary>
-        /// Gets the speed of the specified axis in steps per second.
+        /// Gets the speed of the specified axis in millimeters per second.
         /// </summary>
-        int GetSpeed(Axis axis);
+        double GetSpeed(Axis axis);
 
         /// <summary>
         /// Gets the limit (length) of the specified axis in millimeters.

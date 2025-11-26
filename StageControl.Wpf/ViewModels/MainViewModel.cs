@@ -25,7 +25,7 @@ namespace StageControl.Wpf.ViewModels
         public double YPosition => _stage.GetPosition(Axis.Y);
         public double ZPosition => _stage.GetPosition(Axis.Z);
 
-        public int XSpeed
+        public double XSpeed
         {
             get => _stage.GetSpeed(Axis.X);
             set
@@ -35,7 +35,7 @@ namespace StageControl.Wpf.ViewModels
             }
         }
 
-        public int YSpeed
+        public double YSpeed
         {
             get => _stage.GetSpeed(Axis.Y);
             set
@@ -45,7 +45,7 @@ namespace StageControl.Wpf.ViewModels
             }
         }
 
-        public int ZSpeed
+        public double ZSpeed
         {
             get => _stage.GetSpeed(Axis.Z);
             set
@@ -145,6 +145,7 @@ namespace StageControl.Wpf.ViewModels
             var config = JsonConvert.DeserializeObject<AppConfig>(json);
 
             // Map AppConfig to StageConfig
+            // Map AppConfig to StageConfig
             var stageConfig = new StageConfig
             {
                 Axes = new Dictionary<string, StageAxisConfig>()
@@ -155,7 +156,8 @@ namespace StageControl.Wpf.ViewModels
                 stageConfig.Axes.Add(axis.Key, new StageAxisConfig
                 {
                     StepsPerMm = axis.Value.StepsPerMm,
-                    LengthMm = axis.Value.LengthMm
+                    LengthMm = axis.Value.LengthMm,
+                    Speed = axis.Value.Speed
                 });
             }
 
@@ -164,7 +166,7 @@ namespace StageControl.Wpf.ViewModels
             foreach (var axis in config.Axes)
             {
                 int initialPosition = axis.Value.Motor?.InitialPosition ?? 0;
-                var motor = new SimulatedMotor(initialPosition);
+                var motor = new SimulatedMotor(axis.Key, initialPosition);
                 string ip = axis.Value.Ip ?? "127.0.0.1";
                 motor.Start(ip, axis.Value.Port);
                 _simulatedMotors.Add(motor);
@@ -178,8 +180,7 @@ namespace StageControl.Wpf.ViewModels
                     var motorConfig = new TcpMotorConfig
                     {
                         Ip = axisConfig.Ip ?? "127.0.0.1",
-                        Port = axisConfig.Port,
-                        Speed = axisConfig.Motor?.Speed ?? 1000
+                        Port = axisConfig.Port
                     };
                     return new TcpMotor(motorConfig);
                 }

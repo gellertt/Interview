@@ -35,6 +35,11 @@ namespace StageControl.Core.Implementation
             _xAxis.PositionChanged += (s, e) => PositionChanged?.Invoke(this, EventArgs.Empty);
             _yAxis.PositionChanged += (s, e) => PositionChanged?.Invoke(this, EventArgs.Empty);
             _zAxis.PositionChanged += (s, e) => PositionChanged?.Invoke(this, EventArgs.Empty);
+
+            // Initialize Speed
+            SetSpeed(Axis.X, config.Axes["X"].Speed);
+            SetSpeed(Axis.Y, config.Axes["Y"].Speed);
+            SetSpeed(Axis.Z, config.Axes["Z"].Speed);
         }
 
         public void MoveTo(double x, double y, double z)
@@ -75,23 +80,42 @@ namespace StageControl.Core.Implementation
             };
         }
 
-        public void SetSpeed(Axis axis, int speed)
+        public void SetSpeed(Axis axis, double speedMmPerSec)
         {
+            int stepsPerSec = axis switch
+            {
+                Axis.X => (int)(speedMmPerSec * _config.Axes["X"].StepsPerMm),
+                Axis.Y => (int)(speedMmPerSec * _config.Axes["Y"].StepsPerMm),
+                Axis.Z => (int)(speedMmPerSec * _config.Axes["Z"].StepsPerMm),
+                _ => throw new ArgumentException("Invalid axis", nameof(axis))
+            };
+
+            // Ensure at least 1 step/sec if speed > 0
+            if (speedMmPerSec > 0 && stepsPerSec == 0) stepsPerSec = 1;
+
             switch (axis)
             {
-                case Axis.X: _xAxis.Speed = speed; break;
-                case Axis.Y: _yAxis.Speed = speed; break;
-                case Axis.Z: _zAxis.Speed = speed; break;
+                case Axis.X: _xAxis.Speed = stepsPerSec; break;
+                case Axis.Y: _yAxis.Speed = stepsPerSec; break;
+                case Axis.Z: _zAxis.Speed = stepsPerSec; break;
             }
         }
 
-        public int GetSpeed(Axis axis)
+        public double GetSpeed(Axis axis)
         {
-            return axis switch
+            int stepsPerSec = axis switch
             {
                 Axis.X => _xAxis.Speed,
                 Axis.Y => _yAxis.Speed,
                 Axis.Z => _zAxis.Speed,
+                _ => throw new ArgumentException("Invalid axis", nameof(axis))
+            };
+
+            return axis switch
+            {
+                Axis.X => stepsPerSec / _config.Axes["X"].StepsPerMm,
+                Axis.Y => stepsPerSec / _config.Axes["Y"].StepsPerMm,
+                Axis.Z => stepsPerSec / _config.Axes["Z"].StepsPerMm,
                 _ => throw new ArgumentException("Invalid axis", nameof(axis))
             };
         }

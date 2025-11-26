@@ -13,11 +13,11 @@
             </DockPanel>
             
             <DockPanel Margin="0,0,0,5">
-                <TextBlock Text="Sebesség (step/s):" DockPanel.Dock="Left"/>
-                <TextBlock Text="{Binding Speed}" DockPanel.Dock="Right" FontWeight="Bold"/>
+                <TextBlock Text="Sebesség (mm/s):" DockPanel.Dock="Left"/>
+                <TextBlock Text="{Binding Speed, StringFormat=N1}" DockPanel.Dock="Right" FontWeight="Bold"/>
             </DockPanel>
             
-            <Slider Minimum="100" Maximum="5000" Value="{Binding Speed}" TickFrequency="100" IsSnapToTickEnabled="True"/>
+            <Slider Minimum="0.1" Maximum="20" Value="{Binding Speed}" TickFrequency="1" IsSnapToTickEnabled="True"/>
             
             <!-- Manual Move Controls could go here -->
         </StackPanel>

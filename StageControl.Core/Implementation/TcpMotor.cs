@@ -54,7 +54,6 @@ namespace StageControl.Core.Implementation
 
             _ip = config.Ip;
             _port = config.Port;
-            _speed = config.Speed;
 
             Connect();
         }

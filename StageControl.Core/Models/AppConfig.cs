@@ -11,6 +11,7 @@ namespace StageControl.Core.Models
     {
         public double StepsPerMm { get; set; }
         public double LengthMm { get; set; }
+        public double Speed { get; set; }
         public string Ip { get; set; }
         public int Port { get; set; }
         public MotorConfig Motor { get; set; }
@@ -18,7 +19,7 @@ namespace StageControl.Core.Models
 
     public class MotorConfig
     {
-        public int Speed { get; set; }
+
         public int InitialPosition { get; set; }
     }
 }

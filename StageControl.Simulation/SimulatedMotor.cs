@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -12,7 +13,10 @@ namespace StageControl.Simulation
         private int _position;
         private int _targetPosition;
         private int _speed = 1000; // Steps per second
+        private const int StepSize = 20;
+        private const int SnapDistance = StepSize / 2;
         private readonly object _lock = new object();
+        private readonly string _axisName;
         private TcpListener? _listener;
         private CancellationTokenSource? _serverCts;
         private CancellationTokenSource? _physicsCts;
@@ -34,7 +38,7 @@ namespace StageControl.Simulation
             set => _speed = Math.Max(1, value);
         }
 
-        public SimulatedMotor(int initialPosition)
+        public SimulatedMotor(string axisName, int initialPosition)
         {
             if (initialPosition < 0)
             {
@@ -47,6 +51,7 @@ namespace StageControl.Simulation
             }
             _targetPosition = _position;
             IsHomed = false;
+            _axisName = axisName;
         }
 
         public void Start(string ip, int port)
@@ -268,8 +273,20 @@ namespace StageControl.Simulation
 
                     if (currentPos != targetPos)
                     {
-                        int direction = Math.Sign(targetPos - currentPos);
-                        currentPos += direction;
+                        int distance = Math.Abs(targetPos - currentPos);
+                        if (distance <= SnapDistance)
+                        {
+                            currentPos = targetPos;
+                        }
+                        else
+                        {
+                            int direction = Math.Sign(targetPos - currentPos);
+                            currentPos += direction * StepSize;
+                        }
+
+                        // Ensure non-negative
+                        if (currentPos < 0) currentPos = 0;
+
                         moved = true;
 
                         lock (_lock)
@@ -289,12 +306,13 @@ namespace StageControl.Simulation
                         PositionChanged?.Invoke(this, currentPos);
                     }
 
-                    int delay = 1000 / _speed;
+                    int delay = (1000 * StepSize) / _speed;
                     if (delay < 1) delay = 1;
 
                     if (!moved) delay = 10;
 
-                    await Task.Delay(delay, token);
+                    Thread.Sleep(delay);
+                    //await Task.Delay(delay, token);
                 }
             }
             catch (TaskCanceledException) { }
