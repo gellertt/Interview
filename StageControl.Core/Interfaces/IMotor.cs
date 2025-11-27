@@ -1,5 +1,3 @@
-using System;
-
 namespace StageControl.Core.Interfaces
 {
     public interface IMotor

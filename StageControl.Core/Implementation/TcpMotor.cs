@@ -1,9 +1,5 @@
-using System;
-using System.IO;
 using System.Net.Sockets;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using StageControl.Core.Interfaces;
 using StageControl.Core.Models;
 
@@ -13,6 +9,7 @@ namespace StageControl.Core.Implementation
     {
         private readonly string _ip;
         private readonly int _port;
+
         private TcpClient? _client;
         private StreamReader? _reader;
         private StreamWriter? _writer;
@@ -22,7 +19,7 @@ namespace StageControl.Core.Implementation
         private bool _isHomed;
         private int _speed;
 
-        private object _sendLock = new object();
+        private object _sendLock = new();
         private volatile TaskCompletionSource<string>? _pendingResponse;
 
         public event EventHandler<int>? PositionChanged;
@@ -50,7 +47,7 @@ namespace StageControl.Core.Implementation
 
         public TcpMotor(TcpMotorConfig config)
         {
-            if (config == null) throw new ArgumentNullException(nameof(config));
+            ArgumentNullException.ThrowIfNull(config);
 
             _ip = config.Ip;
             _port = config.Port;
@@ -63,7 +60,7 @@ namespace StageControl.Core.Implementation
             try
             {
                 _client = new TcpClient();
-                // Use a short timeout for connection to avoid hanging UI if server is not up
+
                 var result = _client.BeginConnect(_ip, _port, null, null);
                 var success = result.AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(1));
                 if (!success)
@@ -79,7 +76,6 @@ namespace StageControl.Core.Implementation
                 _cts = new CancellationTokenSource();
                 Task.Factory.StartNew(() => ListenLoop(_cts.Token), _cts.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
-                // Explicitly request initial position
                 try
                 {
                     SendCommandWithResponse("GETPOS");
@@ -92,7 +88,6 @@ namespace StageControl.Core.Implementation
             catch (Exception ex)
             {
                 Console.WriteLine($"Connection error: {ex.Message}");
-                // In a real app we might want to retry or expose connection status
             }
         }
 
@@ -123,7 +118,6 @@ namespace StageControl.Core.Implementation
                     }
                     else if (line.StartsWith("STATUS:"))
                     {
-                        // Check if this is a command response (OK or ERROR) or a status update
                         if (line.EndsWith(":OK") || line.Contains(":ERROR:"))
                         {
                             var tcs = _pendingResponse;
@@ -134,13 +128,11 @@ namespace StageControl.Core.Implementation
                             }
                             else
                             {
-                                // Received response but no one waiting? Log it.
                                 Console.WriteLine($"[TcpMotor] Unhandled Response: {line}");
                             }
                         }
                         else
                         {
-                            // It's a status update (COMPLETED, STOPPED, INTERRUPTED)
                             Console.WriteLine($"[TcpMotor] Status: {line.Substring(7)}");
                             if (line.EndsWith("COMPLETED") && line.Contains("-HOME:"))
                             {
@@ -150,7 +142,6 @@ namespace StageControl.Core.Implementation
                     }
                     else
                     {
-                        // Fallback for any other messages
                         var tcs = _pendingResponse;
                         if (tcs != null)
                         {
@@ -185,16 +176,13 @@ namespace StageControl.Core.Implementation
                         throw new InvalidOperationException("Writer is null");
                     }
 
-                    // Wait for response (with timeout)
                     if (tcs.Task.Wait(2000))
                     {
                         string response = tcs.Task.Result;
-                        // Check for new success format: STATUS:{id}-{cmd}:OK
                         if (response.EndsWith(":OK"))
                         {
                             return response;
                         }
-                        // Check for error
                         if (response.Contains(":ERROR:"))
                         {
                             throw new InvalidOperationException(response);
@@ -215,14 +203,13 @@ namespace StageControl.Core.Implementation
 
         public void MoveTo(int position)
         {
-            _targetPosition = position; // Optimistic update
-            string response = SendCommandWithResponse($"MOVE:{position}");
-            // Response validation handled in SendCommandWithResponse or here if specific checks needed
+            _targetPosition = position;
+            SendCommandWithResponse($"MOVE:{position}");
         }
 
         public void Home()
         {
-            string response = SendCommandWithResponse("HOME");
+            SendCommandWithResponse("HOME");
         }
 
         public void Stop()

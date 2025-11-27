@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StageControl.Simulation", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StageControl.Wpf", "StageControl.Wpf\StageControl.Wpf.csproj", "{3CFB8420-E2E5-4D20-9F77-C770A3DF8B91}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StageControl.IntegrationTests", "StageControl.IntegrationTests\StageControl.IntegrationTests.csproj", "{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{3CFB8420-E2E5-4D20-9F77-C770A3DF8B91}.Release|x64.Build.0 = Release|Any CPU
 		{3CFB8420-E2E5-4D20-9F77-C770A3DF8B91}.Release|x86.ActiveCfg = Release|Any CPU
 		{3CFB8420-E2E5-4D20-9F77-C770A3DF8B91}.Release|x86.Build.0 = Release|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Debug|x64.Build.0 = Debug|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Debug|x86.Build.0 = Debug|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Release|x64.ActiveCfg = Release|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Release|x64.Build.0 = Release|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Release|x86.ActiveCfg = Release|Any CPU
+		{468C8D6A-2E0C-18BD-EA44-902EBD1736C3}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,4 +1,3 @@
-using System;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -16,11 +15,10 @@ namespace StageControl.Wpf.ViewModels
     public class MainViewModel : INotifyPropertyChanged
     {
         private readonly IStage _stage;
-        private readonly System.Collections.Generic.List<SimulatedMotor> _simulatedMotors = new System.Collections.Generic.List<SimulatedMotor>();
+        private readonly List<SimulatedMotor> _simulatedMotors = [];
 
         public IStage Stage => _stage;
 
-        // Properties for UI binding
         public double XPosition => _stage.GetPosition(Axis.X);
         public double YPosition => _stage.GetPosition(Axis.Y);
         public double ZPosition => _stage.GetPosition(Axis.Z);
@@ -55,7 +53,6 @@ namespace StageControl.Wpf.ViewModels
             }
         }
 
-        // Stage Dimensions
         private double _stageWidthMm;
         public double StageWidthMm
         {
@@ -80,7 +77,6 @@ namespace StageControl.Wpf.ViewModels
             }
         }
 
-        // View Dimensions
         private double _viewWidth;
         public double ViewWidth
         {
@@ -105,7 +101,6 @@ namespace StageControl.Wpf.ViewModels
             }
         }
 
-        // Scale
         private double _scale;
         public double Scale
         {
@@ -121,14 +116,6 @@ namespace StageControl.Wpf.ViewModels
             }
         }
 
-        // Computed UI Properties
-        public double StageDisplayWidth => StageWidthMm * Scale;
-        public double StageDisplayHeight => StageHeightMm * Scale;
-
-        public double StageLeft => (ViewWidth / 2) - (XPosition * Scale);
-        public double StageTop => (ViewHeight / 2) - (YPosition * Scale);
-
-        // Relative Move Step Sizes
         private double _xStepSize = 10.0;
         public double XStepSize
         {
@@ -150,7 +137,6 @@ namespace StageControl.Wpf.ViewModels
             set { _zStepSize = value; OnPropertyChanged(); }
         }
 
-        // Absolute Move Targets
         private double _xTargetPosition;
         public double XTargetPosition
         {
@@ -172,7 +158,12 @@ namespace StageControl.Wpf.ViewModels
             set { _zTargetPosition = value; OnPropertyChanged(); }
         }
 
-        // Commands
+        public double StageDisplayWidth => StageWidthMm * Scale;
+        public double StageDisplayHeight => StageHeightMm * Scale;
+
+        public double StageLeft => (ViewWidth / 2) - (XPosition * Scale);
+        public double StageTop => (ViewHeight / 2) - (YPosition * Scale);
+
         public RelayCommand MoveToCommand { get; }
         public RelayCommand HomeCommand { get; }
         public RelayCommand MoveRelativeCommand { get; }
@@ -181,7 +172,6 @@ namespace StageControl.Wpf.ViewModels
 
         public MainViewModel()
         {
-            // Load configuration
             var configPath = "config.json";
             if (!File.Exists(configPath))
             {
@@ -189,40 +179,41 @@ namespace StageControl.Wpf.ViewModels
             }
 
             var json = File.ReadAllText(configPath);
-            var config = JsonConvert.DeserializeObject<AppConfig>(json);
+            var config = JsonConvert.DeserializeObject<AppConfig>(json) ?? throw new InvalidOperationException("Failed to load configuration.");
 
-            // Map AppConfig to StageConfig
-            // Map AppConfig to StageConfig
             var stageConfig = new StageConfig
             {
                 Axes = new Dictionary<string, StageAxisConfig>()
             };
 
-            foreach (var axis in config.Axes)
+            if (config.Axes != null)
             {
-                stageConfig.Axes.Add(axis.Key, new StageAxisConfig
+                foreach (var axis in config.Axes)
                 {
-                    StepsPerMm = axis.Value.StepsPerMm,
-                    LengthMm = axis.Value.LengthMm,
-                    Speed = axis.Value.Speed
-                });
+                    stageConfig.Axes.Add(axis.Key, new StageAxisConfig
+                    {
+                        StepsPerMm = axis.Value.StepsPerMm,
+                        LengthMm = axis.Value.LengthMm,
+                        Speed = axis.Value.Speed
+                    });
+                }
             }
 
-            // Start SimulatedMotor servers
-            // Assuming simulation is always on for this view model as per instructions
-            foreach (var axis in config.Axes)
+            if (config.Axes != null)
             {
-                int initialPosition = axis.Value.Motor?.InitialPosition ?? 0;
-                var motor = new SimulatedMotor(axis.Key, initialPosition);
-                string ip = axis.Value.Ip ?? "127.0.0.1";
-                motor.Start(ip, axis.Value.Port);
-                _simulatedMotors.Add(motor);
+                foreach (var axis in config.Axes)
+                {
+                    int initialPosition = axis.Value.Motor?.InitialPosition ?? 0;
+                    var motor = new SimulatedMotor(axis.Key, initialPosition);
+                    string ip = axis.Value.Ip ?? "127.0.0.1";
+                    motor.Start(ip, axis.Value.Port);
+                    _simulatedMotors.Add(motor);
+                }
             }
 
-            // Initialize Stage with factory for TcpMotor
             _stage = new Stage(stageConfig, (axisId) =>
             {
-                if (config.Axes.TryGetValue(axisId, out var axisConfig))
+                if (config.Axes != null && config.Axes.TryGetValue(axisId, out var axisConfig))
                 {
                     var motorConfig = new TcpMotorConfig
                     {
@@ -234,11 +225,9 @@ namespace StageControl.Wpf.ViewModels
                 throw new ArgumentException($"Axis {axisId} not found in config");
             });
 
-            // Set Stage Dimensions from Stage instance
             StageWidthMm = _stage.GetAxisLimit(Axis.X);
             StageHeightMm = _stage.GetAxisLimit(Axis.Y);
 
-            // Subscribe to events to update UI
             _stage.PositionChanged += (s, e) =>
             {
                 OnPropertyChanged(nameof(XPosition));
@@ -259,7 +248,6 @@ namespace StageControl.Wpf.ViewModels
         {
             if (StageWidthMm > 0 && StageHeightMm > 0)
             {
-                // The factor of 2 ensures the stage can move fully across the crosshair (from corner to corner) while staying within view.
                 double scaleX = ViewWidth / (StageWidthMm * 2);
                 double scaleY = ViewHeight / (StageHeightMm * 2);
                 Scale = Math.Min(scaleX, scaleY);
@@ -268,38 +256,19 @@ namespace StageControl.Wpf.ViewModels
             {
                 Scale = 1;
             }
-            // Trigger updates for dependent properties
             OnPropertyChanged(nameof(StageDisplayWidth));
             OnPropertyChanged(nameof(StageDisplayHeight));
             OnPropertyChanged(nameof(StageLeft));
             OnPropertyChanged(nameof(StageTop));
         }
 
-        private void ExecuteMoveTo(object parameter)
+        private void ExecuteMoveTo(object? parameter)
         {
             if (parameter is Point clickPoint)
             {
                 try
                 {
-                    // Logic: TargetX = CurrentX + (ClickX - CenterX) / Scale
-                    // Logic: TargetY = CurrentY + (ClickY - CenterY) / Scale
-                    // CenterX is ViewWidth / 2, CenterY is ViewHeight / 2
-
-                    double centerX = ViewWidth / 2;
-                    double centerY = ViewHeight / 2;
-
-                    double deltaX = (clickPoint.X - centerX) / Scale;
-                    double deltaY = (clickPoint.Y - centerY) / Scale;
-
-                    // Assuming +Y is Down for both Screen and Motor.
-                    // If Motor +Y is Up, we would need to invert deltaY.
-                    // Standard WPF is +Y Down. Standard CNC/Stage usually +Y Up or Away.
-                    // User said: "Assuming +Y is Down for both Screen and Motor, otherwise invert".
-                    // I will stick to the user's assumption: +Y is Down for both.
-
-                    double targetX = XPosition + deltaX;
-                    double targetY = YPosition + deltaY;
-
+                    var (targetX, targetY) = CalculateTargetPosition(clickPoint);
                     var currentZ = _stage.GetPosition(Axis.Z);
                     _stage.MoveTo(targetX, targetY, currentZ);
                 }
@@ -310,19 +279,29 @@ namespace StageControl.Wpf.ViewModels
             }
         }
 
-        private void ExecuteHome(object parameter)
+        private (double x, double y) CalculateTargetPosition(Point clickPoint)
+        {
+            double centerX = ViewWidth / 2;
+            double centerY = ViewHeight / 2;
+
+            double deltaX = (clickPoint.X - centerX) / Scale;
+            double deltaY = (clickPoint.Y - centerY) / Scale;
+
+            return (XPosition + deltaX, YPosition + deltaY);
+        }
+
+        private void ExecuteHome(object? parameter)
         {
             _stage.Home();
         }
 
-        private void ExecuteStopAll(object parameter)
+        private void ExecuteStopAll(object? parameter)
         {
             _stage.Stop();
         }
 
-        private void ExecuteMoveRelative(object parameter)
+        private void ExecuteMoveRelative(object? parameter)
         {
-            // Parameter format: "AxisName:Direction" e.g. "X:+", "Y:-"
             if (parameter is string commandParam)
             {
                 var parts = commandParam.Split(':');
@@ -356,9 +335,8 @@ namespace StageControl.Wpf.ViewModels
             }
         }
 
-        private void ExecuteMoveAbsolute(object parameter)
+        private void ExecuteMoveAbsolute(object? parameter)
         {
-            // Parameter is AxisName e.g. "X"
             if (parameter is string axisName)
             {
                 try
@@ -378,9 +356,9 @@ namespace StageControl.Wpf.ViewModels
             }
         }
 
-        public event PropertyChangedEventHandler PropertyChanged;
+        public event PropertyChangedEventHandler? PropertyChanged;
 
-        protected void OnPropertyChanged([CallerMemberName] string propertyName = null)
+        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }

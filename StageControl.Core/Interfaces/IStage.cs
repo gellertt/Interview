@@ -1,4 +1,3 @@
-using System;
 using StageControl.Core.Enums;
 
 namespace StageControl.Core.Interfaces

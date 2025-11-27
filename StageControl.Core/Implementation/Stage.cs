@@ -1,4 +1,3 @@
-using System;
 using StageControl.Core.Enums;
 using StageControl.Core.Interfaces;
 using StageControl.Core.Models;
@@ -15,28 +14,24 @@ namespace StageControl.Core.Implementation
         private readonly CoordinateTransformer _transformerZ;
         private readonly StageConfig _config;
 
-        public event EventHandler PositionChanged;
+        public event EventHandler? PositionChanged;
 
         public Stage(StageConfig config, Func<string, IMotor> motorFactory)
         {
             _config = config;
 
-            // Initialize motors using factory
             _xAxis = motorFactory("X");
             _yAxis = motorFactory("Y");
             _zAxis = motorFactory("Z");
 
-            // Initialize transformers
             _transformerX = new CoordinateTransformer(config.Axes["X"].StepsPerMm);
             _transformerY = new CoordinateTransformer(config.Axes["Y"].StepsPerMm);
             _transformerZ = new CoordinateTransformer(config.Axes["Z"].StepsPerMm);
 
-            // Subscribe to motor events
             _xAxis.PositionChanged += (s, e) => PositionChanged?.Invoke(this, EventArgs.Empty);
             _yAxis.PositionChanged += (s, e) => PositionChanged?.Invoke(this, EventArgs.Empty);
             _zAxis.PositionChanged += (s, e) => PositionChanged?.Invoke(this, EventArgs.Empty);
 
-            // Initialize Speed
             SetSpeed(Axis.X, config.Axes["X"].Speed);
             SetSpeed(Axis.Y, config.Axes["Y"].Speed);
             SetSpeed(Axis.Z, config.Axes["Z"].Speed);
@@ -44,12 +39,8 @@ namespace StageControl.Core.Implementation
 
         public void MoveTo(double x, double y, double z)
         {
-            // Check if all axes are homed
             if (!_xAxis.IsHomed || !_yAxis.IsHomed || !_zAxis.IsHomed)
             {
-                // Optionally throw or just return. 
-                // User requirement: "Move parancs nem adható ki úgy, hogy a tengely nincs lehome-olva."
-                // Throwing exception is safer to indicate why it didn't move.
                 throw new InvalidOperationException("All axes must be homed before moving.");
             }
 
@@ -101,7 +92,6 @@ namespace StageControl.Core.Implementation
                 _ => throw new ArgumentException("Invalid axis", nameof(axis))
             };
 
-            // Ensure at least 1 step/sec if speed > 0
             if (speedMmPerSec > 0 && stepsPerSec == 0) stepsPerSec = 1;
 
             switch (axis)

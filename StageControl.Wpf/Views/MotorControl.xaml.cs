@@ -81,7 +81,6 @@ namespace StageControl.Wpf.Views
         public MotorControl()
         {
             InitializeComponent();
-            // Set DataContext to this for internal bindings
             if (this.Content is FrameworkElement content)
             {
                 content.DataContext = this;

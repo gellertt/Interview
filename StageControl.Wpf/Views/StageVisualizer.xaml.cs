@@ -25,7 +25,6 @@ namespace StageControl.Wpf.Views
         {
             if (DataContext is MainViewModel viewModel)
             {
-                // Get position relative to the Canvas (which represents the View)
                 var position = e.GetPosition(StageCanvas);
 
                 if (viewModel.MoveToCommand.CanExecute(position))
